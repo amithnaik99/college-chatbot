@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>College Chatbot</title>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', sans-serif;
+      background: #f1f3f6;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+
+    .chat-container {
+      width: 500px;
+      height: 650px;
+      background: white;
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+      overflow: hidden;
+    }
+
+    .header {
+      background: #4CAF50;
+      color: white;
+      padding: 15px;
+      text-align: center;
+      font-weight: bold;
+      font-size: 18px;
+    }
+
+    .chat-box {
+      flex: 1;
+      padding: 15px;
+      overflow-y: auto;
+      background: #fafafa;
+    }
+
+    .message {
+      display: flex;
+      margin: 10px 0;
+    }
+
+    .bubble {
+      padding: 10px 15px;
+      border-radius: 18px;
+      max-width: 70%;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    .user {
+      justify-content: flex-end;
+    }
+
+    .user .bubble {
+      background: #4CAF50;
+      color: white;
+      border-bottom-right-radius: 5px;
+    }
+
+    .bot {
+      justify-content: flex-start;
+    }
+
+    .bot .bubble {
+      background: #e5e5ea;
+      color: black;
+      border-bottom-left-radius: 5px;
+    }
+
+    .input-area {
+      display: flex;
+      padding: 15px;
+      border-top: 1px solid #ddd;
+      background: white;
+    }
+
+    input {
+      flex: 1;
+      padding: 12px;
+      border-radius: 25px;
+      border: 1px solid #ccc;
+      outline: none;
+      font-size: 14px;
+    }
+
+    button {
+      margin-left: 10px;
+      padding: 12px 20px;
+      border-radius: 25px;
+      border: none;
+      background: #4CAF50;
+      color: white;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #45a049;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="chat-container">
+    <div class="header">College Assistant</div>
+
+    <div class="chat-box" id="chatBox"></div>
+
+    <div class="input-area">
+      <input type="text" id="userInput" placeholder="Ask something...">
+      <button onclick="askQuestion()">Send</button>
+    </div>
+  </div>
+
+<script type="module">
+
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getFirestore, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyAbjF_DtjhTB1zZyQ2QKpsr6ygQUqlbDFs",
+    authDomain: "college-chatbot-123.firebaseapp.com",
+    projectId: "college-chatbot-123",
+    storageBucket: "college-chatbot-123.firebasestorage.app",
+    messagingSenderId: "259833434603",
+    appId: "1:259833434603:web:572fb506e081e2fcd409ae"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const announcementsRef = collection(db, "announcements");
+
+  window.askQuestion = async function () {
+
+    const inputField = document.getElementById("userInput");
+    const input = inputField.value.toLowerCase().trim();
+    const chatBox = document.getElementById("chatBox");
+
+    if (!input) return;
+
+    // Show user message
+    chatBox.innerHTML += `
+      <div class="message user">
+        <div class="bubble">${input}</div>
+      </div>
+    `;
+
+    const querySnapshot = await getDocs(announcementsRef);
+
+    let bestMatch = null;
+let highestScore = 0;
+
+// Break user sentence into meaningful words
+const userWords = input
+  .split(" ")
+  .map(word => word.trim().toLowerCase())
+  .filter(word => word.length > 2); // ignore tiny words
+
+querySnapshot.forEach(doc => {
+  const data = doc.data();
+  let score = 0;
+
+  if (data.keywords && Array.isArray(data.keywords)) {
+
+    data.keywords.forEach(keyword => {
+
+      const key = keyword.toLowerCase();
+
+      userWords.forEach(word => {
+
+        // Match variations
+        if (
+          word.includes(key) ||
+          key.includes(word)
+        ) {
+          score++;
+        }
+
+      });
+
+    });
+  }
+
+  if (score > highestScore) {
+    highestScore = score;
+    bestMatch = data;
+  }
+ });
+
+    if (bestMatch) {
+
+      // Optional: confidence %
+      const confidence = Math.min((highestScore * 25), 100);
+
+      chatBox.innerHTML += `
+        <div class="message bot">
+          <div class="bubble">
+            ${bestMatch.description}
+            <br><br>
+            <small>Relevance Score: ${confidence}%</small>
+          </div>
+        </div>
+      `;
+    } else {
+
+      chatBox.innerHTML += `
+        <div class="message bot">
+          <div class="bubble">
+            I could not find official information related to your query.
+            Please contact the college office for accurate details.
+          </div>
+        </div>
+      `;
+    }
+
+    inputField.value = "";
+    chatBox.scrollTop = chatBox.scrollHeight;
+  };
+
+  document.getElementById("userInput").addEventListener("keypress", function(event) {
+    if (event.key === "Enter") {
+      askQuestion();
+    }
+  });
+
+</script>
+
+</body>
+</html>

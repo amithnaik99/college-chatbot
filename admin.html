@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Admin Panel - College Chatbot</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f2f4f8;
+      padding: 30px;
+    }
+
+    h2 {
+      color: #333;
+    }
+
+    input, textarea {
+      width: 100%;
+      padding: 10px;
+      margin: 8px 0;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+    }
+
+    textarea {
+      height: 80px;
+      resize: none;
+    }
+
+    button {
+      padding: 10px 15px;
+      border: none;
+      background: #4CAF50;
+      color: white;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #45a049;
+    }
+
+    .card {
+      background: white;
+      padding: 15px;
+      margin-top: 15px;
+      border-radius: 8px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+
+  </style>
+</head>
+
+<body>
+
+  <h2>Admin Panel - Add Knowledge</h2>
+
+  <input type="text" id="title" placeholder="Enter Title">
+  <input type="text" id="keywords" placeholder="Enter keywords (comma separated)">
+  <textarea id="description" placeholder="Enter description"></textarea>
+  <button onclick="addData()">Add Data</button>
+
+  <p id="status"></p>
+
+  <div id="dataList"></div>
+
+<script type="module">
+
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { 
+    getFirestore, 
+    collection, 
+    addDoc, 
+    getDocs, 
+    deleteDoc, 
+    doc 
+  } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  import { 
+    getAuth, 
+    onAuthStateChanged 
+  } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyAbjF_DtjhTB1zZyQ2QKpsr6ygQUqlbDFs",
+    authDomain: "college-chatbot-123.firebaseapp.com",
+    projectId: "college-chatbot-123",
+    storageBucket: "college-chatbot-123.firebasestorage.app",
+    messagingSenderId: "259833434603",
+    appId: "1:259833434603:web:572fb506e081e2fcd409ae"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const auth = getAuth(app);
+
+  const announcementsRef = collection(db, "announcements");
+
+  // 🔒 Protect Admin Page
+  onAuthStateChanged(auth, (user) => {
+    if (!user || user.email !== "admin@gmail.com") {
+      window.location.href = "login.html";
+    }
+  });
+
+  window.addData = async function () {
+
+    const title = document.getElementById("title").value;
+    const keywords = document.getElementById("keywords").value;
+    const description = document.getElementById("description").value;
+
+    if (!title || !keywords || !description) {
+      alert("Please fill all fields");
+      return;
+    }
+
+    const keywordsArray = keywords
+      .split(",")
+      .map(word => word.trim().toLowerCase());
+
+    await addDoc(announcementsRef, {
+      title,
+      keywords: keywordsArray,
+      description
+    });
+
+    document.getElementById("status").innerText = "✅ Data added successfully!";
+
+    document.getElementById("title").value = "";
+    document.getElementById("keywords").value = "";
+    document.getElementById("description").value = "";
+
+    loadData();
+  };
+
+  window.deleteData = async function (id) {
+    await deleteDoc(doc(db, "announcements", id));
+    loadData();
+  };
+
+  async function loadData() {
+
+    const querySnapshot = await getDocs(announcementsRef);
+    let output = "<h3>Stored Data:</h3>";
+
+    querySnapshot.forEach(documentItem => {
+      const data = documentItem.data();
+
+      output += `
+        <div class="card">
+          <strong>${data.title}</strong><br><br>
+          ${data.description}<br><br>
+          <button onclick="deleteData('${documentItem.id}')">Delete</button>
+        </div>
+      `;
+    });
+
+    document.getElementById("dataList").innerHTML = output;
+  }
+
+  loadData();
+
+</script>
+
+</body>
+</html>
